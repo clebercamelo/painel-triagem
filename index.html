@@ -122,14 +122,22 @@
             box-shadow: 0 4px 15px rgba(255, 107, 0, 0.25);
         }
 
-        .btn-submit:hover {
+        .btn-submit:hover:not(:disabled) {
             transform: translateY(-2px);
             box-shadow: 0 6px 20px rgba(255, 107, 0, 0.35);
             background: linear-gradient(135deg, #ff7c1f 0%, #ff6b00 100%);
         }
 
-        .btn-submit:active {
+        .btn-submit:active:not(:disabled) {
             transform: translateY(0);
+        }
+
+        .btn-submit:disabled {
+            background: #1e293b;
+            color: #475569;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
         }
 
         .alert {
@@ -188,7 +196,7 @@
                 <input type="text" id="gaiolaOriginal" placeholder="Ex: A-01" required autocomplete="off">
             </div>
 
-            <button type="submit" class="btn-submit">Dar Entrada na Fila</button>
+            <button type="submit" id="btnSubmit" class="btn-submit">Dar Entrada na Fila</button>
         </form>
 
         <div id="mensagemFeedback" class="alert"></div>
@@ -215,37 +223,90 @@
         const form = document.getElementById('triagemForm');
         const feedback = document.getElementById('mensagemFeedback');
         const nomeInput = document.getElementById('nomeMotorista');
+        const gaiolaInput = document.getElementById('gaiolaOriginal');
+        const btnSubmit = document.getElementById('btnSubmit');
+
+        // Função utilitária para exibir alertas de feedback
+        function exibirAlerta(mensagem, tipo) {
+            feedback.className = `alert alert-${tipo}`;
+            feedback.innerText = mensagem;
+            feedback.style.display = "block";
+        }
 
         form.addEventListener('submit', function(e) {
             e.preventDefault();
 
             const nome = nomeInput.value.trim();
-            const examplarGaiola = document.getElementById('gaiolaOriginal').value.trim().toUpperCase();
+            const examplarGaiola = gaiolaInput.value.trim().toUpperCase();
 
-            const novaChamadaRef = database.ref('fila').push();
+            // TRAVA 1: Validação do formato padrão da gaiola (Letra - Dois Dígitos)
+            const regexGaiola = /^[A-Z]-\d{2}$/;
+            if (!regexGaiola.test(examplarGaiola)) {
+                exibirAlerta("Formato de gaiola inválido! Use o padrão Letra-Número com 2 dígitos (Ex: A-01, B-12).", "error");
+                gaiolaInput.focus();
+                return;
+            }
 
-            novaChamadaRef.set({
-                nome: nome,
-                gaiola: examplarGaiola,
-                bancada: "",
-                status: "aguardando",
-                timestamp: firebase.database.ServerValue.TIMESTAMP
-            })
-            .then(() => {
-                feedback.className = "alert alert-success";
-                feedback.innerText = `Sucesso! ${nome} foi adicionado à fila.`;
-                feedback.style.display = "block";
+            // TRAVA 2: Bloqueio de duplo clique desativando o botão temporariamente
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = "Processando...";
 
-                form.reset();
-                nomeInput.focus();
+            // TRAVA 3: Verificação de duplicidade ativa no Firebase (Evita motorista ou gaiola repetida na fila ativa)
+            database.ref('fila').once('value')
+                .then((snapshot) => {
+                    let duplicado = false;
+                    let motivoErro = "";
 
-                setTimeout(() => { feedback.style.display = "none"; }, 4000);
-            })
-            .catch((error) => {
-                feedback.className = "alert alert-error";
-                feedback.innerText = "Erro ao registrar motorista: " + error.message;
-                feedback.style.display = "block";
-            });
+                    if (snapshot.exists()) {
+                        snapshot.forEach((childSnapshot) => {
+                            const registro = childSnapshot.val();
+                            
+                            // Apenas valida registros que ainda estão no fluxo ativo da fila
+                            if (registro.status === "aguardando" || registro.status === "chamado") {
+                                if (registro.nome.toLowerCase() === nome.toLowerCase()) {
+                                    duplicado = true;
+                                    motivoErro = `O motorista ${nome} já está na fila aguardando ou em atendimento!`;
+                                } else if (registro.gaiola === examplarGaiola) {
+                                    duplicado = true;
+                                    motivoErro = `A gaiola ${examplarGaiola} já está associada a outro motorista na fila!`;
+                                }
+                            }
+                        });
+                    }
+
+                    if (duplicado) {
+                        // Se for detectado duplicado, interrompe o envio e reativa o formulário
+                        exibirAlerta(motivoErro, "error");
+                        btnSubmit.disabled = false;
+                        btnSubmit.innerText = "Dar Entrada na Fila";
+                        return;
+                    }
+
+                    // Se passou por todas as travas, realiza a inserção do registro
+                    const novaChamadaRef = database.ref('fila').push();
+                    return novaChamadaRef.set({
+                        nome: nome,
+                        gaiola: examplarGaiola,
+                        bancada: "",
+                        status: "aguardando",
+                        timestamp: firebase.database.ServerValue.TIMESTAMP
+                    }).then(() => {
+                        exibirAlerta(`Sucesso! ${nome} foi adicionado à fila.`, "success");
+
+                        form.reset();
+                        nomeInput.focus();
+
+                        setTimeout(() => { feedback.style.display = "none"; }, 5000);
+                    });
+                })
+                .catch((error) => {
+                    exibirAlerta("Erro ao registrar motorista: " + error.message, "error");
+                })
+                .finally(() => {
+                    // Restaura o estado original do botão de envio após o término da operação
+                    btnSubmit.disabled = false;
+                    btnSubmit.innerText = "Dar Entrada na Fila";
+                });
         });
     </script>
 </body>
