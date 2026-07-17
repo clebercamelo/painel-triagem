@@ -16,6 +16,7 @@
             background-color: #0d0f12;
             color: #e2e8f0;
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
@@ -32,9 +33,9 @@
             max-width: 500px;
             text-align: center;
             position: relative;
+            margin-bottom: 20px;
         }
 
-        /* Linha laranja neon decorativa no topo do card */
         .container::before {
             content: '';
             position: absolute;
@@ -128,10 +129,6 @@
             background: linear-gradient(135deg, #ff7c1f 0%, #ff6b00 100%);
         }
 
-        .btn-submit:active:not(:disabled) {
-            transform: translateY(0);
-        }
-
         .btn-submit:disabled {
             background: #1e293b;
             color: #475569;
@@ -152,28 +149,94 @@
         }
 
         @keyframes surgir-alerta {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         .alert-success {
             background-color: rgba(16, 185, 129, 0.1);
             color: #10b981;
             border: 1px solid rgba(16, 185, 129, 0.3);
-            box-shadow: 0 0 15px rgba(16, 185, 129, 0.1);
         }
 
         .alert-error {
             background-color: rgba(239, 68, 68, 0.1);
             color: #ef4444;
             border: 1px solid rgba(239, 68, 68, 0.3);
-            box-shadow: 0 0 15px rgba(239, 68, 68, 0.1);
+        }
+
+        /* SEÇÃO HISTÓRICO RÁPIDO */
+        .historico-container {
+            width: 100%;
+            max-width: 500px;
+            background: #11151d;
+            border: 1px solid #1e293b;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .historico-container h3 {
+            font-size: 14px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            text-align: left;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 8px;
+        }
+
+        .item-recente {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #151922;
+        }
+
+        .item-recente:last-child {
+            border-bottom: none;
+        }
+
+        .info-recente {
+            text-align: left;
+        }
+
+        .info-recente .nome-rec {
+            font-weight: 700;
+            color: #ffffff;
+            font-size: 15px;
+        }
+
+        .info-recente .gaiola-rec {
+            font-size: 13px;
+            color: #ff6b00;
+            font-weight: 600;
+        }
+
+        .btn-desfazer {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+        }
+
+        .btn-desfazer:hover {
+            background: #ef4444;
+            color: #ffffff;
+        }
+
+        .sem-recentes {
+            font-size: 13px;
+            color: #475569;
+            text-align: center;
+            padding: 10px 0;
         }
     </style>
 </head>
@@ -188,12 +251,12 @@
         <form id="triagemForm">
             <div class="form-group">
                 <label for="nomeMotorista">Nome Completo do Motorista</label>
-                <input type="text" id="nomeMotorista" placeholder="Ex: João Silva Sauro" required autofocus autocomplete="off">
+                <input type="text" id="nomeMotorista" placeholder="Ex: João Silva" required autofocus autocomplete="off">
             </div>
 
             <div class="form-group">
-                <label for="gaiolaOriginal">Gaiola do Pacote (Ex: A-01, B-03, C-20)</label>
-                <input type="text" id="gaiolaOriginal" placeholder="Ex: A-01" required autocomplete="off">
+                <label for="gaiolaOriginal">Gaiola do Pacote</label>
+                <input type="text" id="gaiolaOriginal" placeholder="Ex: A1, B12, C3" required autocomplete="off">
             </div>
 
             <button type="submit" id="btnSubmit" class="btn-submit">Dar Entrada na Fila</button>
@@ -202,11 +265,18 @@
         <div id="mensagemFeedback" class="alert"></div>
     </div>
 
+    <!-- Seção dos Últimos 3 Lançamentos -->
+    <div class="historico-container">
+        <h3>Últimos 3 Lançamentos Ativos</h3>
+        <div id="listaRecentes">
+            <div class="sem-recentes">Nenhum lançamento recente rastreado nesta sessão.</div>
+        </div>
+    </div>
+
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
     <script>
-        // Configuração do Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyCndSz1N8C_i94VbQsVLu9VUIEI1du-KAo",
             authDomain: "sistema-drives.firebaseapp.com",
@@ -225,33 +295,51 @@
         const nomeInput = document.getElementById('nomeMotorista');
         const gaiolaInput = document.getElementById('gaiolaOriginal');
         const btnSubmit = document.getElementById('btnSubmit');
+        const listaRecentes = document.getElementById('listaRecentes');
 
-        // Função utilitária para exibir alertas de feedback
+        // Array local para guardar a referência dos 3 últimos adicionados
+        let ultimosLancamentos = [];
+
         function exibirAlerta(mensagem, tipo) {
             feedback.className = `alert alert-${tipo}`;
             feedback.innerText = mensagem;
             feedback.style.display = "block";
         }
 
+        // --- INTEGRAÇÃO TECLADO RÁPIDO ---
+        // Ao apertar Enter no campo Nome, pula para Gaiola
+        nomeInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // Impede o envio precoce do formulário
+                if (nomeInput.value.trim() !== "") {
+                    gaiolaInput.focus();
+                }
+            }
+        });
+
+        function padronizarGaiola(textoBruto) {
+            if (!textoBruto) return "";
+            let limpo = textoBruto.trim().toUpperCase().replace(/\s+/g, '');
+            
+            const match = limpo.match(/^([A-Z]+)-?(\d+)$/);
+            if (match) {
+                const letra = match[1];
+                const numero = parseInt(match[2], 10);
+                const numeroPadrao = numero < 10 ? `0${numero}` : numero;
+                return `${letra}-${numeroPadrao}`;
+            }
+            return limpo;
+        }
+
         form.addEventListener('submit', function(e) {
             e.preventDefault();
 
             const nome = nomeInput.value.trim();
-            const examplarGaiola = gaiolaInput.value.trim().toUpperCase();
+            const examplarGaiola = padronizarGaiola(gaiolaInput.value.trim());
 
-            // TRAVA 1: Validação do formato padrão da gaiola (Letra - Dois Dígitos)
-            const regexGaiola = /^[A-Z]-\d{2}$/;
-            if (!regexGaiola.test(examplarGaiola)) {
-                exibirAlerta("Formato de gaiola inválido! Use o padrão Letra-Número com 2 dígitos (Ex: A-01, B-12).", "error");
-                gaiolaInput.focus();
-                return;
-            }
-
-            // TRAVA 2: Bloqueio de duplo clique desativando o botão temporariamente
             btnSubmit.disabled = true;
             btnSubmit.innerText = "Processando...";
 
-            // TRAVA 3: Verificação de duplicidade ativa no Firebase (Evita motorista ou gaiola repetida na fila ativa)
             database.ref('fila').once('value')
                 .then((snapshot) => {
                     let duplicado = false;
@@ -260,30 +348,28 @@
                     if (snapshot.exists()) {
                         snapshot.forEach((childSnapshot) => {
                             const registro = childSnapshot.val();
-                            
-                            // Apenas valida registros que ainda estão no fluxo ativo da fila
                             if (registro.status === "aguardando" || registro.status === "chamado") {
                                 if (registro.nome.toLowerCase() === nome.toLowerCase()) {
                                     duplicado = true;
-                                    motivoErro = `O motorista ${nome} já está na fila aguardando ou em atendimento!`;
+                                    motivoErro = `O motorista ${nome} já está na fila!`;
                                 } else if (registro.gaiola === examplarGaiola) {
                                     duplicado = true;
-                                    motivoErro = `A gaiola ${examplarGaiola} já está associada a outro motorista na fila!`;
+                                    motivoErro = `A gaiola ${examplarGaiola} já está associada a outra pessoa!`;
                                 }
                             }
                         });
                     }
 
                     if (duplicado) {
-                        // Se for detectado duplicado, interrompe o envio e reativa o formulário
                         exibirAlerta(motivoErro, "error");
                         btnSubmit.disabled = false;
                         btnSubmit.innerText = "Dar Entrada na Fila";
                         return;
                     }
 
-                    // Se passou por todas as travas, realiza a inserção do registro
                     const novaChamadaRef = database.ref('fila').push();
+                    const novoId = novaChamadaRef.key;
+
                     return novaChamadaRef.set({
                         nome: nome,
                         gaiola: examplarGaiola,
@@ -291,23 +377,65 @@
                         status: "aguardando",
                         timestamp: firebase.database.ServerValue.TIMESTAMP
                     }).then(() => {
-                        exibirAlerta(`Sucesso! ${nome} foi adicionado à fila.`, "success");
+                        exibirAlerta(`Sucesso! ${nome} adicionado.`, "success");
+                        
+                        // Alimenta a lista de últimos lançamentos (Guarda os 3 mais recentes)
+                        ultimosLancamentos.unshift({ id: novoId, nome: nome, gaiola: examplarGaiola });
+                        if (ultimosLancamentos.length > 3) ultimosLancamentos.pop();
+                        atualizarPainelRecentes();
 
                         form.reset();
-                        nomeInput.focus();
-
-                        setTimeout(() => { feedback.style.display = "none"; }, 5000);
+                        nomeInput.focus(); // Retorna o foco inicial para nova digitação automática
+                        setTimeout(() => { feedback.style.display = "none"; }, 4000);
                     });
                 })
                 .catch((error) => {
-                    exibirAlerta("Erro ao registrar motorista: " + error.message, "error");
+                    exibirAlerta("Erro: " + error.message, "error");
                 })
                 .finally(() => {
-                    // Restaura o estado original do botão de envio após o término da operação
                     btnSubmit.disabled = false;
                     btnSubmit.innerText = "Dar Entrada na Fila";
                 });
         });
+
+        // Função para redesenhar a caixinha com as opções de exclusão rápida
+        function atualizarPainelRecentes() {
+            if (ultimosLancamentos.length === 0) {
+                listaRecentes.innerHTML = '<div class="sem-recentes">Nenhum lançamento recente rastreado nesta sessão.</div>';
+                return;
+            }
+
+            let html = "";
+            ultimosLancamentos.forEach((item) => {
+                html += `
+                    <div class="item-recente" id="rec-${item.id}">
+                        <div class="info-recente">
+                            <div class="nome-rec">${item.nome}</div>
+                            <div class="gaiola-rec">Gaiola: ${item.gaiola}</div>
+                        </div>
+                        <button class="btn-desfazer" onclick="cancelarEntrada('${item.id}')">Cancelar Entrada</button>
+                    </div>
+                `;
+            });
+            listaRecentes.innerHTML = html;
+        }
+
+        // Função vinculada ao botão "Cancelar Entrada" que deleta o registro direto no Firebase
+        function cancelarEntrada(id) {
+            if (confirm("Deseja realmente remover este motorista da fila ativa?")) {
+                database.ref(`fila/${id}`).remove()
+                    .then(() => {
+                        // Remove da nossa lista local também
+                        ultimosLancamentos = ultimosLancamentos.filter(item => item.id !== id);
+                        atualizarPainelRecentes();
+                        exibirAlerta("Registro removido com sucesso!", "success");
+                        setTimeout(() => { feedback.style.display = "none"; }, 3000);
+                    })
+                    .catch((error) => {
+                        alert("Erro ao remover: " + error.message);
+                    });
+            }
+        }
     </script>
 </body>
 </html>
