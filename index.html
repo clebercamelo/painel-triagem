@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Triagem - Sistema de Chamadas</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #0d0f12;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: linear-gradient(135deg, #151922 0%, #0f1319 100%);
+            border: 2px solid #1e293b;
+            border-radius: 20px;
+            box-shadow: 0 0 30px rgba(255, 107, 0, 0.05);
+            padding: 40px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* Linha laranja neon decorativa no topo do card */
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff6b00, #ff9e59);
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+        }
+
+        .logo-area {
+            margin-bottom: 30px;
+        }
+
+        .logo-area h1 {
+            color: #ff6b00;
+            font-size: 30px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255, 107, 0, 0.25);
+        }
+
+        .logo-area p {
+            color: #94a3b8;
+            font-size: 15px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        .form-group {
+            text-align: left;
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            color: #94a3b8;
+            font-weight: 700;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #1e293b;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            outline: none;
+            background-color: #11151d;
+            color: #ffffff;
+        }
+
+        input[type="text"]::placeholder {
+            color: #475569;
+        }
+
+        input[type="text"]:focus {
+            border-color: #ff6b00;
+            background-color: #151922;
+            box-shadow: 0 0 15px rgba(255, 107, 0, 0.15);
+        }
+
+        .btn-submit {
+            width: 100%;
+            background: linear-gradient(135deg, #ff6b00 0%, #e05e00 100%);
+            color: #0d0f12;
+            border: none;
+            padding: 18px;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+            box-shadow: 0 4px 15px rgba(255, 107, 0, 0.25);
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 0, 0.35);
+            background: linear-gradient(135deg, #ff7c1f 0%, #ff6b00 100%);
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        .alert {
+            margin-top: 25px;
+            padding: 16px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            display: none;
+            text-align: center;
+            animation: surgir-alerta 0.3s ease forwards;
+        }
+
+        @keyframes surgir-alerta {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-success {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.1);
+        }
+
+        .alert-error {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="logo-area">
+            <h1>Triagem de Motoristas</h1>
+            <p>Insira os dados para adicionar o motorista à fila de entregas</p>
+        </div>
+
+        <form id="triagemForm">
+            <div class="form-group">
+                <label for="nomeMotorista">Nome Completo do Motorista</label>
+                <input type="text" id="nomeMotorista" placeholder="Ex: João Silva Sauro" required autofocus autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="gaiolaOriginal">Gaiola do Pacote (Ex: A-01, B-03, C-20)</label>
+                <input type="text" id="gaiolaOriginal" placeholder="Ex: A-01" required autocomplete="off">
+            </div>
+
+            <button type="submit" class="btn-submit">Dar Entrada na Fila</button>
+        </form>
+
+        <div id="mensagemFeedback" class="alert"></div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <script>
+        // Configuração do Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyCndSz1N8C_i94VbQsVLu9VUIEI1du-KAo",
+            authDomain: "sistema-drives.firebaseapp.com",
+            databaseURL: "https://sistema-drives-default-rtdb.firebaseio.com",
+            projectId: "sistema-drives",
+            storageBucket: "sistema-drives.firebasestorage.app",
+            messagingSenderId: "90142488187",
+            appId: "1:90142488187:web:e78be9ed5943ee8e7a54de"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const form = document.getElementById('triagemForm');
+        const feedback = document.getElementById('mensagemFeedback');
+        const nomeInput = document.getElementById('nomeMotorista');
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nome = nomeInput.value.trim();
+            const examplarGaiola = document.getElementById('gaiolaOriginal').value.trim().toUpperCase();
+
+            const novaChamadaRef = database.ref('fila').push();
+
+            novaChamadaRef.set({
+                nome: nome,
+                gaiola: examplarGaiola,
+                bancada: "",
+                status: "aguardando",
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            })
+            .then(() => {
+                feedback.className = "alert alert-success";
+                feedback.innerText = `Sucesso! ${nome} foi adicionado à fila.`;
+                feedback.style.display = "block";
+
+                form.reset();
+                nomeInput.focus();
+
+                setTimeout(() => { feedback.style.display = "none"; }, 4000);
+            })
+            .catch((error) => {
+                feedback.className = "alert alert-error";
+                feedback.innerText = "Erro ao registrar motorista: " + error.message;
+                feedback.style.display = "block";
+            });
+        });
+    </script>
+</body>
+</html>
